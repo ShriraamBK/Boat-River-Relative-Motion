@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Relative Velocity Simulation</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-a: #ef4444;
+            --accent-b: #3b82f6;
+            --accent-obs: #24e851;
+        }
+
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        h1 {
+            margin-bottom: 5px;
+            font-weight: 700;
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            margin-bottom: 25px;
+            text-align: center;
+        }
+
+        .container {
+            display: flex;
+            gap: 20px;
+            max-width: 1400px;
+            width: 100%;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .view-card {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .view-card h2 {
+            font-size: 1.25rem;
+            margin-top: 0;
+            margin-bottom: 10px;
+            color: var(--text-main);
+        }
+
+        canvas {
+            background-color: #131b2e;
+            border-radius: 8px;
+            border: 1px solid #334155;
+        }
+
+        .controls {
+            margin-top: 25px;
+            background-color: var(--card-bg);
+            padding: 20px;
+            border-radius: 12px;
+            max-width: 1400px;
+            width: 100%;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 30px;
+            justify-content: center;
+            box-sizing: border-box;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            min-width: 200px;
+        }
+
+        .control-group label {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .control-group input[type="range"] {
+            width: 100%;
+            accent-color: #6366f1;
+        }
+
+        .telemetry {
+            display: flex;
+            gap: 15px;
+            margin-top: 10px;
+            font-family: monospace;
+            font-size: 0.85rem;
+        }
+
+        .tel-item {
+            padding: 2px 6px;
+            border-radius: 4px;
+            background-color: rgba(0, 0, 0, 0.2);
+        }
+
+        .btn-panel {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            background-color: #475569;
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.9rem;
+        }
+
+        button:hover {
+            opacity: 0.9;
+            transform: translateY(-1px);
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
+
+        button.active {
+            box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.4);
+            transform: scale(1.05);
+        }
+
+        #btnPlay {
+            background-color: #10b981; /* emerald */
+        }
+        #btnPlay:hover {
+            background-color: #059669;
+        }
+
+        #btnPause {
+            background-color: #f59e0b; /* amber */
+        }
+        #btnPause:hover {
+            background-color: #d97706;
+        }
+
+        #btnStep {
+            background-color: #3b82f6; /* blue */
+        }
+        #btnStep:hover {
+            background-color: #2563eb;
+        }
+
+        #btnReset {
+            background-color: #ef4444; /* red */
+        }
+        #btnReset:hover {
+            background-color: #dc2626;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Relative Velocity Simulator</h1>
+    <div class="subtitle">Simulating Boat A and Boat B dynamics</div>
+
+    <div class="container">
+        <!-- Ground Frame Viewport -->
+        <div class="view-card">
+            <h2>Ground Observer Frame</h2>
+            <canvas id="canvasGround" width="650" height="500"></canvas>
+            <div class="telemetry">
+                <span class="tel-item" style="color: var(--accent-a)">v_A: <span id="vA_g_txt">0.00</span></span>
+                <span class="tel-item" style="color: var(--accent-b)">v_B: <span id="vB_g_txt">0.00</span></span>
+            </div>
+        </div>
+
+        <!-- Moving Frame Viewport -->
+        <div class="view-card">
+            <h2>Moving Observer Frame (River Frame)</h2>
+            <canvas id="canvasMoving" width="650" height="500"></canvas>
+            <div class="telemetry">
+                <span class="tel-item" style="color: var(--accent-a)">v_A': <span id="vA_m_txt">0.00</span></span>
+                <span class="tel-item" style="color: var(--accent-b)">v_B': <span id="vB_m_txt">0.00</span></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <div class="control-group">
+            <label for="sliderVr">River Velocity ($v_r$): <span id="valVr">2.0</span> m/s</label>
+            <input type="range" id="sliderVr" min="0" max="4.5" step="0.1" value="2.0">
+        </div>
+        <div class="control-group">
+            <label for="sliderVb">Relative Boat Speed ($v_b$): <span id="valVb">5.0</span> m/s</label>
+            <input type="range" id="sliderVb" min="5.0" max="10.0" step="0.1" value="5.0">
+        </div>
+        <div class="btn-panel">
+            <button id="btnPlay">▶ Play</button>
+            <button id="btnPause">⏸ Pause</button>
+            <button id="btnStep">⏭ Step Frame</button>
+            <button id="btnReset">↺ Reset</button>
+        </div>
+    </div>
+
+    <script>
+        const canvasG = document.getElementById('canvasGround');
+        const canvasM = document.getElementById('canvasMoving');
+        const ctxG = canvasG.getContext('2d');
+        const ctxM = canvasM.getContext('2d');
+
+        // Sliders & UI Elements
+        const sliderVr = document.getElementById('sliderVr');
+        const sliderVb = document.getElementById('sliderVb');
+        const valVr = document.getElementById('valVr');
+        const valVb = document.getElementById('valVb');
+        const btnReset = document.getElementById('btnReset');
+        const btnPlay = document.getElementById('btnPlay');
+        const btnPause = document.getElementById('btnPause');
+        const btnStep = document.getElementById('btnStep');
+
+        // Telemetry Elements
+        const txtVAg = document.getElementById('vA_g_txt');
+        const txtVBg = document.getElementById('vB_g_txt');
+        const txtVAm = document.getElementById('vA_m_txt');
+        const txtVBm = document.getElementById('vB_m_txt');
+
+        // Physical States & Constants
+        let vr = parseFloat(sliderVr.value);
+        let vb = parseFloat(sliderVb.value);
+        let simTime = 0;
+        const scale = 15; // pixels per meter
+        const bankTop = 60;
+        const bankBottom = 440;
+        const originG = { x: 60, y: bankBottom };
+        const originM = { x: 325, y: bankBottom };
+        let isRunning = true;
+        let stepRequested = false;
+
+        // Paths arrays for tracking traces
+        let pathA_G = [], pathB_G = [], pathObs_G = [];
+        let pathA_M = [], pathB_M = [];
+
+        function updatePhysics() {
+            vr = parseFloat(sliderVr.value);
+            vb = parseFloat(sliderVb.value);
+            valVr.innerText = vr.toFixed(1);
+            valVb.innerText = vb.toFixed(1);
+
+            // Force slider constraints dynamically to avoid imaginary numbers (ensure vb > vr)
+            if (vr >= vb) {
+                sliderVr.value = (vb - 0.5).toFixed(1);
+                vr = vb - 0.5;
+                valVr.innerText = vr.toFixed(1);
+            }
+
+            // Analytical velocity updates
+            const vA_g_mag = Math.sqrt(vr * vr + vb * vb);
+            const vB_g_mag = Math.sqrt(vb * vb - vr * vr);
+
+            txtVAg.innerText = vA_g_mag.toFixed(2);
+            txtVBg.innerText = vB_g_mag.toFixed(2);
+            txtVAm.innerText = vb.toFixed(2);
+            txtVBm.innerText = vb.toFixed(2);
+        }
+
+        function resetSimulation() {
+            simTime = 0;
+            pathA_G = []; pathB_G = []; pathObs_G = [];
+            pathA_M = []; pathB_M = [];
+            updatePhysics();
+        }
+
+        // Event Listeners
+        sliderVr.addEventListener('input', updatePhysics);
+        sliderVb.addEventListener('input', updatePhysics);
+
+        btnPlay.addEventListener('click', () => {
+            isRunning = true;
+            updateButtonUI();
+        });
+
+        btnPause.addEventListener('click', () => {
+            isRunning = false;
+            updateButtonUI();
+        });
+
+        btnStep.addEventListener('click', () => {
+            isRunning = false;
+            stepRequested = true;
+            updateButtonUI();
+        });
+
+        btnReset.addEventListener('click', () => {
+            resetSimulation();
+        });
+
+        function updateButtonUI() {
+            if (isRunning) {
+                btnPlay.classList.add('active');
+                btnPause.classList.remove('active');
+            } else {
+                btnPlay.classList.remove('active');
+                btnPause.classList.add('active');
+            }
+        }
+
+        function drawRiverPatterns(ctx, width, height, offset) {
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.15)';
+            ctx.lineWidth = 2;
+            for (let y = bankTop + 30; y < bankBottom; y += 40) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                for (let x = 0; x <= width; x += 20) {
+                    let wave = Math.sin((x + offset) * 0.05) * 4;
+                    ctx.lineTo(x, y + wave);
+                }
+                ctx.stroke();
+            }
+        }
+
+        function drawCrossGrid(ctx, origin, width, height) {
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 0.5;
+            // Bank lines
+            ctx.beginPath();
+            ctx.moveTo(0, origin.y); ctx.lineTo(width, origin.y);
+            ctx.moveTo(0, bankTop); ctx.lineTo(width, bankTop);
+            ctx.stroke();
+        }
+
+        function renderFrame() {
+            if (isRunning || stepRequested) {
+                // Update time dynamics
+                simTime += 0.03;
+
+                // Calculate exact position based on dynamic analytical integrals
+                // Ground Frame Equations
+                const posA_G_now = { x: originG.x + (vr * simTime) * scale, y: originG.y - (vb * simTime) * scale };
+
+                if (posA_G_now.y <= bankTop) {
+                    isRunning = false;
+                    updateButtonUI();
+                } else {
+                    const posObs_G_now = { x: originG.x + (vr * simTime) * scale, y: originG.y };
+                    const posB_G_now = { x: originG.x, y: originG.y - (Math.sqrt(vb * vb - vr * vr) * simTime) * scale };
+
+                    // Moving Frame Equations (relative vectors mapped to static frame viewport)
+                    const posA_M_now = { x: originM.x, y: originM.y - (vb * simTime) * scale };
+                    const posB_M_now = { x: originM.x - (vr * simTime) * scale, y: originM.y - (Math.sqrt(vb * vb - vr * vr) * simTime) * scale };
+
+                    pathObs_G.push(posObs_G_now);
+                    pathA_G.push(posA_G_now);
+                    pathB_G.push(posB_G_now);
+                    pathA_M.push(posA_M_now);
+                    pathB_M.push(posB_M_now);
+                }
+
+                stepRequested = false;
+            }
+
+            // --- Clear Viewports ---
+            ctxG.clearRect(0, 0, canvasG.width, canvasG.height);
+            ctxM.clearRect(0, 0, canvasM.width, canvasM.height);
+
+            // --- Draw Backgrounds / Environments ---
+            drawRiverPatterns(ctxG, canvasG.width, canvasG.height, vr * simTime * scale * 2);
+            drawRiverPatterns(ctxM, canvasM.width, canvasM.height, 0); // Stationary relative to flow
+            drawCrossGrid(ctxG, originG, canvasG.width, canvasG.height);
+            drawCrossGrid(ctxM, originM, canvasM.width, canvasM.height);
+
+            // --- Render Ground Frame Objects ---
+            // Traces
+            drawTrace(ctxG, pathA_G, '#ef4444');
+            drawTrace(ctxG, pathB_G, '#3b82f6');
+            drawTrace(ctxG, pathObs_G, '#10b981');
+
+            // Render Nodes
+            if (pathA_G.length > 0) {
+                drawNode(ctxG, pathA_G[pathA_G.length - 1], '#ef4444', 'A');
+                drawNode(ctxG, pathB_G[pathB_G.length - 1], '#3b82f6', 'B');
+                drawNode(ctxG, pathObs_G[pathObs_G.length - 1], '#10b981', 'Obs');
+            } else {
+                drawNode(ctxG, originG, '#ef4444', 'A');
+                drawNode(ctxG, originG, '#3b82f6', 'B');
+                drawNode(ctxG, originG, '#10b981', 'Obs');
+            }
+
+            // --- Render Moving Frame Objects ---
+            drawTrace(ctxM, pathA_M, '#ef4444');
+            drawTrace(ctxM, pathB_M, '#3b82f6');
+
+            if (pathA_M.length > 0) {
+                drawNode(ctxM, pathA_M[pathA_M.length - 1], '#ef4444', 'A');
+                drawNode(ctxM, pathB_M[pathB_M.length - 1], '#3b82f6', 'B');
+                drawNode(ctxM, originM, '#10b981', 'Obs');
+            } else {
+                drawNode(ctxM, originM, '#ef4444', 'A');
+                drawNode(ctxM, originM, '#3b82f6', 'B');
+                drawNode(ctxM, originM, '#10b981', 'Obs');
+            }
+
+            requestAnimationFrame(renderFrame);
+        }
+
+        function drawTrace(ctx, pathArray, color) {
+            if (pathArray.length < 2) return;
+            ctx.beginPath();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 4]);
+            ctx.moveTo(pathArray[0].x, pathArray[0].y);
+            for (let i = 1; i < pathArray.length; i++) {
+                ctx.lineTo(pathArray[i].x, pathArray[i].y);
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        function drawNode(ctx, pos, color, label) {
+            ctx.beginPath();
+            ctx.arc(pos.x, pos.y, 6, 0, 2 * Math.PI);
+            ctx.fillStyle = color;
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '11px sans-serif';
+            ctx.fillText(label, pos.x + 10, pos.y - 5);
+        }
+
+        // Initialize and execute loop
+        updatePhysics();
+        updateButtonUI();
+        renderFrame();
+    </script>
+</body>
+
+</html>
